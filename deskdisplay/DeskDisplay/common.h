@@ -26,6 +26,11 @@ uint16_t rgb(int r, int g, int b) {
   return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 }
 
+// Notes for debugging, sent over USB. Lines start with "#" so the Mac music helper ignores them.
+void note(const String &text) {
+  Serial.println("# " + String(millis() / 1000.0, 1) + "s " + text);
+}
+
 // Clears everything below the top bar
 void clearScreen() {
   tft.fillRect(0, TOP, 320, 240 - TOP, BACK);

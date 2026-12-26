@@ -1,9 +1,12 @@
 // Texts: checks the desk server every 5 seconds for a new iPhone text.
+// Uses plain http (the Wi-Fi chip can't do https with workers.dev), so the server scrambles
+// each answer (AES-256-CTR + HMAC-SHA256) and only this Wio has the key (DESK_KEY in secrets.h).
 // When one arrives it takes over the screen with one beep:
 //   "New text from aborshawn"   middle button: show/hide the message
 //                               left or right button: back to what was on screen
 #pragma once
-#include <rpcWiFiClientSecure.h>
+#include "rpcWiFi.h"
+#include "deskcrypto.h"
 #include "common.h"
 #include "network.h"
 #include "secrets.h"
@@ -18,7 +21,7 @@ const unsigned long CHECK_EVERY = 5000;
 const bool BEEP = true;
 // -----------------------------------------
 
-WiFiClientSecure server;
+WiFiClient server;
 unsigned long lastCheck = 0;
 unsigned long lastAnswer = 0;          // when the server last answered properly
 String serverProblem = "not checked yet";
@@ -65,17 +68,22 @@ String readBytes(long count) {
 bool askServer(String &body) {
   if (!server.connected()) {
     server.stop();
-    if (!server.connect(SERVER_HOST, 443)) {
+    unsigned long start = millis();
+    note("texts: connecting");
+    if (!server.connect(SERVER_HOST, 80, 3000)) {      // give up after 3 seconds
       serverProblem = "can't connect";
+      note("texts: connect FAILED after " + String(millis() - start) + " ms");
       return false;
     }
+    note("texts: connected in " + String(millis() - start) + " ms");
   }
+  unsigned long askStart = millis();
   server.print(String("GET /latest HTTP/1.1\r\nHost: ") + SERVER_HOST +
-               "\r\nX-Code: " + DESK_CODE + "\r\nConnection: keep-alive\r\n\r\n");
+               "\r\nX-Code: " + WIO_CODE + "\r\nConnection: keep-alive\r\n\r\n");
 
   String status = readLine();
   if (status == "\x01") {
-    serverProblem = "no answer";
+    serverProblem = "no answer"; note("texts: " + serverProblem);
     server.stop();
     return false;
   }
@@ -83,7 +91,7 @@ bool askServer(String &body) {
   bool chunked = false;
   while (true) {
     String header = readLine();
-    if (header == "\x01") { serverProblem = "answer cut off"; server.stop(); return false; }
+    if (header == "\x01") { serverProblem = "answer cut off"; note("texts: " + serverProblem); server.stop(); return false; }
     if (header == "") break;
     header.toLowerCase();
     if (header.startsWith("content-length:")) length = header.substring(15).toInt();
@@ -101,23 +109,81 @@ bool askServer(String &body) {
   } else if (length >= 0) {
     body = readBytes(length);
   } else {
-    serverProblem = "odd answer";
+    serverProblem = "odd answer"; note("texts: " + serverProblem);
     server.stop();
     return false;
   }
 
   if (status.indexOf(" 200") < 0) {
+    note("texts: server said " + status);
     serverProblem = status.indexOf(" 403") >= 0 ? "wrong code" : status;
     return false;
   }
   serverProblem = "";
   lastAnswer = millis();
+  note("texts: answer in " + String(millis() - askStart) + " ms: " + body.substring(0, body.indexOf('\n')));
+  return true;
+}
+
+// ---- Unscrambling ----
+int hexValue(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+// Hex text to bytes. Returns how many bytes, or -1 if it isn't hex.
+int fromHex(const String &text, uint8_t *out, int maxBytes) {
+  int count = text.length() / 2;
+  if (text.length() % 2 || count > maxBytes) return -1;
+  for (int i = 0; i < count; i++) {
+    int hi = hexValue(text[2 * i]), lo = hexValue(text[2 * i + 1]);
+    if (hi < 0 || lo < 0) return -1;
+    out[i] = hi * 16 + lo;
+  }
+  return count;
+}
+
+// Answer is three hex lines: IV, scrambled text, HMAC. Fills plain, or returns false if
+// anything is off (wrong key, or someone changed it on the way).
+bool unscramble(const String &answer, String &plain) {
+  int nl1 = answer.indexOf('\n');
+  int nl2 = answer.indexOf('\n', nl1 + 1);
+  if (nl1 < 0 || nl2 < 0) return false;
+  String macHex = answer.substring(nl2 + 1);
+  macHex.trim();
+
+  static uint8_t key[64], signedPart[16 + 1100], mac[32], expected[32], out[1100];
+  if (fromHex(DESK_KEY, key, 64) != 64) return false;
+  if (fromHex(answer.substring(0, nl1), signedPart, 16) != 16) return false;
+  int length = fromHex(answer.substring(nl1 + 1, nl2), signedPart + 16, 1100);
+  if (length < 0) return false;
+  if (fromHex(macHex, mac, 32) != 32) return false;
+
+  // Check the HMAC first: the last 32 bytes of the key
+  hmacSha256(key + 32, signedPart, 16 + length, expected);
+  uint8_t diff = 0;
+  for (int i = 0; i < 32; i++) diff |= mac[i] ^ expected[i];
+  if (diff != 0) return false;
+
+  // Then unscramble: the first 32 bytes of the key
+  aes256Ctr(key, signedPart, signedPart + 16, out, length);
+  plain = "";
+  plain.reserve(length);
+  for (int i = 0; i < length; i++) plain += (char)out[i];
   return true;
 }
 
 // Splits the answer: id, age in seconds, from, message (one per line)
-void handleAnswer(const String &body) {
-  if (body.startsWith("none")) { firstCheck = false; return; }
+void handleAnswer(const String &answer) {
+  if (answer.startsWith("none")) { firstCheck = false; return; }
+  String body;
+  if (!unscramble(answer, body)) {
+    serverProblem = "can't unscramble";
+    note("texts: can't unscramble the answer (check DESK_KEY)");
+    return;
+  }
   int a = body.indexOf('\n');
   int b = body.indexOf('\n', a + 1);
   int c = body.indexOf('\n', b + 1);
@@ -139,6 +205,7 @@ void handleAnswer(const String &body) {
     textMessage = message;
     messageRevealed = false;
     textWaiting = true;
+    note("texts: new text from " + from);
   }
 }
 

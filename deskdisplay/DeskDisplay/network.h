@@ -30,6 +30,7 @@ void networkCheck(unsigned long now) {
   bool up = WiFi.status() == WL_CONNECTED;
   int bars = up ? barsFor(WiFi.RSSI()) : 0;
   if (up != wifiConnected || bars != wifiBars) wifiChanged = true;
+  if (up != wifiConnected) note(up ? "wifi: connected, IP " + WiFi.localIP().toString() : "wifi: lost");
   wifiConnected = up;
   wifiBars = bars;
   if (!up && now - wifiLastTry > 15000) {

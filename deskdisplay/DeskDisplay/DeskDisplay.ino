@@ -86,6 +86,7 @@ bool justPressed(int pin, bool &wasDown) {
 void setup() {
   Serial.begin(115200);
   Serial.setTimeout(2000);
+  note("starting");
   int pins[] = { LEFT_PIN, MIDDLE_PIN, RIGHT_PIN, WIO_5S_LEFT, WIO_5S_RIGHT };
   for (int pin : pins) pinMode(pin, INPUT_PULLUP);
 
@@ -96,7 +97,9 @@ void setup() {
 
   drawTopBar();
   modes[current].enter();
+  note("connecting to Wi-Fi");
   networkStart();                        // may pause the screen for a few seconds
+  note("setup done");
 }
 
 void loop() {

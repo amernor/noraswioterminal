@@ -25,7 +25,11 @@ long shownMinute = -1;
 // ---- Asking the internet for the time ----
 void askForTime() {
   IPAddress server;
-  if (!WiFi.hostByName("pool.ntp.org", server)) return;
+  if (!WiFi.hostByName("pool.ntp.org", server)) {
+    note("clock: can't look up pool.ntp.org");
+    return;
+  }
+  note("clock: asking " + server.toString() + " for the time");
   uint8_t packet[48] = { 0 };
   packet[0] = 0x1B;                    // "client asking for the time"
   ntp.begin(2390);
@@ -46,6 +50,7 @@ void checkForAnswer() {
   timeKnown = true;
   waitingForAnswer = false;
   ntp.stop();
+  note("clock: got the time");
 }
 
 // Runs in every mode, like the Wi-Fi check
