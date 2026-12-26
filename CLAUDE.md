@@ -1,0 +1,118 @@
+# Nora's Wio Terminal desk display
+
+One small desk device with several modes, running on a Seeed Wio Terminal.
+**Goal: it works on its own over Wi-Fi, with no Mac connected.** Only power and uploads need a cable.
+
+## Working with Nora
+- New to Arduino. Knows some Terminal. On a MacBook Air, has Spotify Premium.
+- Plan first. Don't start building a feature until she says so.
+- Keep replies short, no fluff. Give commands that can be pasted as they are.
+- She edits code herself, so read the current files before changing anything.
+
+## The plan
+
+### Modes
+| Mode | What it does | Status |
+|---|---|---|
+| Music | Shows what Spotify is playing, with buttons to control it | Works, but needs the Mac |
+| Clock | Time and date, set automatically over Wi-Fi | Built (12-hour, with date) |
+| System | Program space, memory, uptime, Wi-Fi, clock sync, Mac helper | Built (replaced the Wi-Fi mode) |
+| Texts | Shows iPhone texts from people Nora picks | Planned, using Apple Shortcuts |
+| Message board | Shows things sent from a phone | Wanted, details still open |
+
+Not wanted: buddy face, focus timer.
+
+### Build order (suggested)
+1. **Base:** one program with a mode switcher (joystick left/right) and a Wi-Fi connection
+2. **Clock:** the simplest use of Wi-Fi, so it proves the connection works
+3. **Texts:** the Wio receives messages over Wi-Fi from iPhone Shortcuts
+4. **Message board:** reuses the same receiving code. Text first, then photos and doodles
+5. **Music without the Mac:** Spotify Web API. The hardest part, so it goes last.
+
+Until step 5 is done, `spotify/` stays as the working Mac version.
+
+### Repo
+```
+noraswioterminal/
+├── CLAUDE.md
+├── spotify/                   works now, needs the Mac
+│   ├── wiomusic/WioMusic.ino
+│   └── helper/wio_spotify.py
+└── deskdisplay/               (name not final)
+    ├── WifiTest/              Wi-Fi check: connects, shows IP or nearby networks
+    └── DeskDisplay/
+        ├── DeskDisplay.ino    starts up, top bar, switches modes (mode list)
+        ├── common.h           screen, colors, button pins
+        ├── network.h          keeps Wi-Fi connected
+        ├── clock.h            12-hour time + date from NTP, New York time zone
+        ├── system.h           System mode: program space, memory, Wi-Fi, clock sync, helper
+        ├── texts.h            planned
+        ├── messages.h         planned
+        ├── music.h            the USB/Mac music version, as a mode
+        └── secrets.h          Wi-Fi and Spotify details, never committed
+```
+Create folders when they're needed. An Arduino sketch folder must match its `.ino` name.
+Add `secrets.h` to `.gitignore` before putting anything in it.
+
+### Texts from iPhone (decided: Apple Shortcuts)
+- One personal automation per person in the Shortcuts app: when a message arrives from them, run
+  immediately and use "Get Contents of URL" to POST their name and the text to the Wio.
+- Each person can have their own settings on the Wio, such as color, beep, or hiding the text.
+- The Wio runs a small web server. Require a secret code (kept in `secrets.h`) with each message.
+- Limits: Messages app only, and the iPhone must be on the same Wi-Fi as the Wio.
+- Test early on the real phone: does it run while locked, and do group chats trigger it?
+- Considered and set aside: Bluetooth notifications (ANCS). It covers every app, but no Wio Terminal
+  example was found and pairing with an iPhone is unproven.
+
+To work out: who's on the list, each person's settings, and whether a text takes over the screen.
+
+### Message board: to work out with Nora
+Inspired by https://itsellagonzales.com/guides/digital-hair-clip/ (scrolling text, photos, drawings and
+short video loops sent from a phone). Its ESP32 code won't run on this board.
+
+Likely approach: the Wio hosts a small web page, and a phone on the same Wi-Fi opens it.
+
+Open questions:
+- Who sends messages: only Nora, or friends too? Friends elsewhere would need an online service.
+- What gets sent: text, photos, doodles, quick presets?
+- When one arrives: beep and take over the screen, or wait quietly?
+- Does it keep one message or a history? Should they survive a power-off?
+- Where will it be used? School and office Wi-Fi often block devices like this.
+
+### Clock: to work out
+- 12 or 24 hour, date, style, and whether it's the default screen when idle
+- Alarm or weather later?
+
+### Music without the Mac: known hurdles
+- Needs a Spotify developer app and login tokens. Check the current rules, which changed in 2026.
+- Covers arrive as JPEGs. The Mac shrinks them today, so the Wio would have to.
+
+## Hardware
+- ATSAMD51 at 120 MHz, 192 KB RAM, 512 KB program space
+- 320x240 screen (not touch), 3 top buttons, 5-way joystick
+- Accelerometer, light sensor, microphone, buzzer (beeps only), IR emitter
+- Wi-Fi and Bluetooth LE through Arduino only. Wireless chip firmware updated with ambd_flash_tool, and
+  Wi-Fi works (test sketch: `deskdisplay/WifiTest/`). Use the 2.4 GHz network: it failed to join the
+  5 GHz one.
+- microSD up to 16 GB. Nora has a card but not with her, so don't depend on it yet.
+- No battery listed. Holds one program at a time, so modes must share one sketch.
+- A full-screen 16-bit picture is 150 KB, most of the RAM. Draw pictures in strips.
+
+## Arduino notes
+- Board: Seeeduino Wio Terminal. Port: usbmodem.
+- Boards URL: https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+- Use the `TFT_eSPI` that comes with the board package, not one from the Library Manager.
+- Upload fails: slide the power switch down twice quickly, then pick the port again.
+
+## Current Spotify version
+Run: `python3 ~/Desktop/noraswioterminal/spotify/helper/wio_spotify.py`
+Stop it before uploading, because both use the same USB port.
+
+The helper asks the Spotify desktop app for the song with AppleScript, shrinks the cover with `sips`,
+and sends it over USB serial. Standard Python and macOS tools only.
+
+- Mac to Wio, one per line: `HELLO` (answered with `wio-music`), `T:title`, `A:artist`, `S:status`,
+  `P:position,length,playing`, `NOART`, or `ART` followed by 28,800 raw bytes (120x120, RGB565)
+- Wio to Mac: `back`, `play`, `skip`
+
+Nora has already fixed the button order and cover colors. They work, so don't "correct" them again.
