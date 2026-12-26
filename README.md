@@ -5,7 +5,7 @@ cable for power and uploads.
 
 Nora's IoT debut.....
 
-![hippo] (https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExeXlnMTk2MXNxYjN1ODJ1bHlwc3ZpanBhdmN1aGkzYWJhdWNxZG43OCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/11qCjC856PSmnm/giphy.gif)
+![hippo](https://media.giphy.com/media/11qCjC856PSmnm/giphy.gif)
 
 
 
