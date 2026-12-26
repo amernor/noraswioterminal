@@ -3,6 +3,12 @@
 A desk display for the Seeed Wio Terminal with several modes. It runs on its own over Wi-Fi: it only needs a
 cable for power and uploads.
 
+Nora's IoT debut.....
+
+![hippo] (https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExeXlnMTk2MXNxYjN1ODJ1bHlwc3ZpanBhdmN1aGkzYWJhdWNxZG43OCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/11qCjC856PSmnm/giphy.gif)
+
+
+
 | Mode | What it does |
 |---|---|
 | Clock | 12-hour time and date, set from the internet |
