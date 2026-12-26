@@ -80,7 +80,13 @@ Add `secrets.h` to `.gitignore` before putting anything in it.
   button shows/hides the message, left or right closes it. Only the newest text is kept.
 - People: aborshawn (pink). The list is at the top of `texts.h`.
 - The Wio's fonts are plain ASCII, so the server swaps curly quotes and drops emoji.
-- Test on the real phone: does it run while locked, and do group chats trigger it?
+- iPhone Shortcut (set up 2026-12-26): Automation > Message > Sender: aborshawn, Run Immediately,
+  Notify off. Action: Get Contents of URL, `https://nora-desk.amernor.workers.dev/text`, POST,
+  header `X-Code: <DESK_CODE>`, JSON body `from` = "aborshawn", `message` = Shortcut Input > Content.
+  - iOS wouldn't accept an empty "Message Contains" at first. Typing a space, then deleting it,
+    left it empty and valid. If one-word texts are missed, the space may still be there: fall back to
+    one automation per vowel, and have the server ignore repeats within a few seconds.
+- Still to test on the real phone: one-word texts, phone locked, and group chats.
 
 ### Message board: to work out with Nora
 Inspired by https://itsellagonzales.com/guides/digital-hair-clip/ (scrolling text, photos, drawings and
