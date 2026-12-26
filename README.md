@@ -12,7 +12,7 @@ Nora's IoT debut.....
 | Mode | What it does |
 |---|---|
 | Clock | 12-hour time and date, set from the internet |
-| Music | Shows what Spotify is playing, with buttons to control it (needs a Mac helper over USB for now) |
+| Music | Shows what Spotify is playing, with cover art and buttons to control it |
 | System | Program space, memory, uptime, Wi-Fi, clock sync and server status |
 | Texts | iPhone texts from chosen people take over the screen (not in the joystick list) |
 
@@ -31,6 +31,15 @@ iPhone Shortcut ──https──▶ Cloudflare Worker ◀──http, every 5 s�
   the server scrambles every answer with AES-256-CTR and HMAC-SHA256, and the Wio uses a read-only code.
 - A new text shows "New text from …" with one beep. The middle button shows the message, and left or right closes it.
 
+## How music works
+
+```
+Wio ──http, every 3 s, scrambled──▶ Cloudflare Worker ──https──▶ Spotify Web API
+```
+
+The server signs in to Spotify, keeps the login fresh, and passes on what's playing and the button
+presses. Covers come through the server as JPEGs, and the Wio shrinks them to 120×120.
+
 ## Repo
 
 ```
@@ -39,7 +48,7 @@ deskdisplay/
   WifiTest/        checks Wi-Fi: connects, or lists nearby networks
   SecureTest/      checks https from the Wio
 server/            Cloudflare Worker for texts
-spotify/           the original Mac + USB music version
+spotify/           the original Mac + USB music version (kept for reference)
   helper/wio_spotify.py
 ```
 
@@ -50,7 +59,8 @@ spotify/           the original Mac + USB music version
 1. Add the boards URL in Settings:
    `https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json`
 2. Install **Seeed SAMD Boards**, then choose the board **Seeeduino Wio Terminal**.
-3. In the Library Manager, install **Seeed_Arduino_rpcWiFi** and the libraries it asks for.
+3. In the Library Manager, install **Seeed_Arduino_rpcWiFi** and the libraries it asks for, plus
+   **TJpg_Decoder** and **SD**. TJpg_Decoder won't compile without SD, even though no card is used.
 4. Use the `TFT_eSPI` screen library that comes with the board package, not one from the Library Manager.
 
 If an upload fails, slide the power switch down twice quickly, then choose the port again.
@@ -112,15 +122,21 @@ If iOS won't accept an empty "Message Contains" field, type a space, then delete
 
 To give each person a color, edit the list at the top of `texts.h`.
 
-### Music (Mac helper)
+### Spotify
 
-```
-python3 spotify/helper/wio_spotify.py
-```
-
-Stop the helper before uploading, because both use the same USB port.
+1. Create an app at https://developer.spotify.com/dashboard. It needs Spotify Premium.
+   - Set the **Redirect URI** to `https://<your server>/spotify/callback`.
+   - Under APIs, tick **Web API**.
+2. Give the server the app's keys:
+   ```
+   cd server
+   npx wrangler secret put SPOTIFY_CLIENT_ID
+   npx wrangler secret put SPOTIFY_CLIENT_SECRET
+   ```
+3. Sign in by opening `https://<your server>/spotify/login?code=<DESK_CODE>`.
+   - Spotify logins last 6 months.
+   - The System page shows how many days are left. When it says "sign in again", open the link again.
 
 ## Planned
 
 - Message board: text, doodles and photos sent from a phone, through the same server
-- Music without the Mac, using the Spotify Web API

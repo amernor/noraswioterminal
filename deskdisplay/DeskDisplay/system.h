@@ -80,7 +80,7 @@ const int LINE = 15;
 const int FIRST = TOP + 4;
 // Row numbers on the page
 enum { HEAD_PROGRAM, SPACE, MEMORY, TASK_MEMORY, UPLOADED, RUNNING, SPEED,
-       HEAD_CONNECTIONS, WIFI_NAME_ROW, IP_ROW, CHIP_ROW, CLOCK_ROW, HELPER_ROW, TEXTS_ROW };
+       HEAD_CONNECTIONS, WIFI_NAME_ROW, IP_ROW, CHIP_ROW, CLOCK_ROW, SPOTIFY_ROW, TEXTS_ROW };
 
 int rowY(int row) { return FIRST + row * LINE; }
 
@@ -110,7 +110,7 @@ void systemDrawLabels() {
   drawLabel(IP_ROW, "IP address");
   drawLabel(CHIP_ROW, "Wi-Fi chip");
   drawLabel(CLOCK_ROW, "Clock synced");
-  drawLabel(HELPER_ROW, "Mac helper");
+  drawLabel(SPOTIFY_ROW, "Spotify");
   drawLabel(TEXTS_ROW, "Texts server");
 }
 
@@ -133,8 +133,10 @@ void systemDrawValues() {
   }
   drawValue(CHIP_ROW, "firmware " + chipFirmware);
   drawValue(CLOCK_ROW, timeKnown ? timeAgo(millis() - syncedAt) : "not yet");
-  drawValue(HELPER_ROW, helperConnected ? "connected" : "not connected",
-            helperConnected ? ACCENT : DIM);
+  if (spotifyState == "signin") drawValue(SPOTIFY_ROW, "sign in again", TFT_RED);
+  else if (signInDays < 0) drawValue(SPOTIFY_ROW, "not checked yet", DIM);
+  else drawValue(SPOTIFY_ROW, spotifyState + ", sign-in good for " + String(signInDays) + " days",
+                 signInDays < 14 ? TFT_YELLOW : ACCENT);
   if (serverProblem == "") drawValue(TEXTS_ROW, "answered " + timeAgo(millis() - lastAnswer), ACCENT);
   else drawValue(TEXTS_ROW, serverProblem, TFT_RED);
 }

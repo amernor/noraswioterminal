@@ -112,7 +112,7 @@ void loop() {
     wifiChanged = false;
   }
   clockBackground(now);
-  musicBackground();
+  musicBackground(now);
   systemBackground(now);
   textsBackground(now);
   if (textWaiting) startText();

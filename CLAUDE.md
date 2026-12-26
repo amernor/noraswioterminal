@@ -14,7 +14,7 @@ One small desk device with several modes, running on a Seeed Wio Terminal.
 ### Modes
 | Mode | What it does | Status |
 |---|---|---|
-| Music | Shows what Spotify is playing, with buttons to control it | Works, but needs the Mac |
+| Music | Shows what Spotify is playing, with buttons to control it | Works over Wi-Fi, no Mac |
 | Clock | Time and date, set automatically over Wi-Fi | Built (12-hour, with date) |
 | System | Program space, memory, uptime, Wi-Fi, clock sync, Mac helper | Built (replaced the Wi-Fi mode) |
 | Texts | Shows iPhone texts from people Nora picks | Wio side built; iPhone Shortcut next |
@@ -29,7 +29,7 @@ Not wanted: buddy face, focus timer.
 4. **Message board:** reuses the same receiving code. Text first, then photos and doodles
 5. **Music without the Mac:** Spotify Web API. The hardest part, so it goes last.
 
-Until step 5 is done, `spotify/` stays as the working Mac version.
+Step 5 is done (Wi-Fi only, decided 2026-12-26). `spotify/` stays in the repo as the old Mac version.
 
 ### Repo
 ```
@@ -37,9 +37,11 @@ noraswioterminal/
 ├── CLAUDE.md
 ├── server/                  Cloudflare Worker: https://nora-desk.amernor.workers.dev
 │   ├── src/index.js           POST /text (from Shortcut), GET /latest (Wio polls every 5 s)
+│   ├── src/spotify.js         Spotify sign-in and /music routes for the Wio
+│   ├── src/util.js            scramble(), reply(), forScreen()
 │   ├── wrangler.jsonc         deploy: cd server && npx wrangler deploy
 │   └── send-test.sh           sends a pretend text: sh server/send-test.sh "hi"
-├── spotify/                   works now, needs the Mac
+├── spotify/                   the old Mac + USB version (no longer used by DeskDisplay)
 │   ├── wiomusic/WioMusic.ino
 │   └── helper/wio_spotify.py
 └── deskdisplay/               (name not final)
@@ -54,7 +56,8 @@ noraswioterminal/
         ├── texts.h            polls the server, takes over the screen for a new text
         ├── deskcrypto.h       AES-256-CTR + HMAC-SHA256 for unscrambling texts
         ├── messages.h         planned
-        ├── music.h            the USB/Mac music version, as a mode
+        ├── music.h            Spotify over Wi-Fi via the server, JPEG covers shrunk to 120x120
+        ├── serverlink.h       shared http connection to the server, unscrambling
         └── secrets.h          Wi-Fi and Spotify details, never committed
 ```
 Create folders when they're needed. An Arduino sketch folder must match its `.ino` name.
@@ -105,9 +108,22 @@ Open questions:
 - 12 or 24 hour, date, style, and whether it's the default screen when idle
 - Alarm or weather later?
 
-### Music without the Mac: known hurdles
-- Needs a Spotify developer app and login tokens. Check the current rules, which changed in 2026.
-- Covers arrive as JPEGs. The Mac shrinks them today, so the Wio would have to.
+### Music over Wi-Fi (built)
+- Spotify developer app on the Personal tier (owner needs Premium, up to 5 extra users). Redirect URI:
+  `https://nora-desk.amernor.workers.dev/spotify/callback`. Cloudflare secrets `SPOTIFY_CLIENT_ID`,
+  `SPOTIFY_CLIENT_SECRET`.
+- Sign in: open `https://nora-desk.amernor.workers.dev/spotify/login?code=<DESK_CODE>` in a browser.
+  Spotify logins last 6 months from sign-in (refreshing doesn't extend it). The System page shows the
+  days left and turns yellow under 14 days.
+- The server does all Spotify calls (the Wio can't do https to Spotify), caches now-playing for 2 s,
+  and serves `/music` scrambled like texts. Covers come from `/music/art?id=` as plain JPEG with a
+  Content-Length.
+- The Wio checks every 3 s while Music is on screen, 15 s otherwise. The progress bar ignores
+  corrections of 2 s or less, so it doesn't jump back.
+- Covers: about 15 to 50 KB JPEGs at 300 px, decoded with TJpg_Decoder at half size and shrunk to
+  120x120. The Music sprites (~49 KB) are freed while a cover decodes, or there isn't enough memory.
+- Buttons keep the Mac version's behaviour: left (WIO_KEY_A, "back") = next track, right
+  (WIO_KEY_C, "skip") = previous track, middle = play/pause. Don't "correct" this.
 
 ## Hardware
 - ATSAMD51 at 120 MHz, 192 KB RAM, 512 KB program space
@@ -128,9 +144,12 @@ Open questions:
 - Board: Seeeduino Wio Terminal. Port: usbmodem.
 - Boards URL: https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
 - Use the `TFT_eSPI` that comes with the board package, not one from the Library Manager.
+- Libraries: Seeed_Arduino_rpcWiFi (and what it pulls in), TJpg_Decoder, and Arduino's SD (TJpg_Decoder
+  won't compile without SD.h, even though the card isn't used).
+- Upload with arduino-cli using `compile --upload`: a separate `upload` once sent a stale build.
 - Upload fails: slide the power switch down twice quickly, then pick the port again.
 
-## Current Spotify version
+## Old Mac Spotify version (spotify/, kept for reference)
 Run: `python3 ~/Desktop/noraswioterminal/spotify/helper/wio_spotify.py`
 Stop it before uploading, because both use the same USB port.
 
