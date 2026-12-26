@@ -3,6 +3,11 @@
 One small desk device with several modes, running on a Seeed Wio Terminal.
 **Goal: it works on its own over Wi-Fi, with no Mac connected.** Only power and uploads need a cable.
 
+## Controls
+- Home: joystick up/down/left/right moves between tiles, press opens one. Middle button: play/pause.
+- Other modes: joystick left/right switches modes, press goes back to Home.
+- Nora plans to redesign the whole UI herself. Keep looks in theme.h and one file per screen.
+
 ## Working with Nora
 - New to Arduino. Knows some Terminal. On a MacBook Air, has Spotify Premium.
 - Plan first. Don't start building a feature until she says so.
@@ -15,6 +20,8 @@ One small desk device with several modes, running on a Seeed Wio Terminal.
 | Mode | What it does | Status |
 |---|---|---|
 | Music | Shows what Spotify is playing, with buttons to control it | Works over Wi-Fi, no Mac |
+| Startup | ASCII cat walking above "loading..." while everything connects | Built |
+| Home | 4 tiles: Time, Music, Texts, Settings. First screen after startup | Built (placeholder design) |
 | Clock | Time and date, set automatically over Wi-Fi | Built (12-hour, with date) |
 | System | Program space, memory, uptime, Wi-Fi, clock sync, Mac helper | Built (replaced the Wi-Fi mode) |
 | Texts | Shows iPhone texts from people Nora picks | Wio side built; iPhone Shortcut next |
@@ -48,8 +55,12 @@ noraswioterminal/
     ├── WifiTest/              Wi-Fi check: connects, shows IP or nearby networks
     ├── SecureTest/            https check: works for www.cloudflare.com, hangs for workers.dev
     └── DeskDisplay/
-        ├── DeskDisplay.ino    starts up, top bar, switches modes (mode list)
-        ├── common.h           screen, colors, button pins
+        ├── DeskDisplay.ino    starts up, top bar, switches modes (mode list), joystick
+        ├── common.h           screen, button pins
+        ├── theme.h            all colors, fonts and spacing (for Nora's redesign)
+        ├── boot.h             startup screen; a FreeRTOS task draws the cat while Wi-Fi blocks
+        ├── bootart.h          the cat frames as plain text
+        ├── home.h             Home: 4 tiles, each redraws only when its content changes
         ├── network.h          keeps Wi-Fi connected
         ├── clock.h            12-hour time + date from NTP, New York time zone
         ├── system.h           System mode: program space, memory, Wi-Fi, clock sync, helper
@@ -89,7 +100,12 @@ Add `secrets.h` to `.gitignore` before putting anything in it.
   - iOS wouldn't accept an empty "Message Contains" at first. Typing a space, then deleting it,
     left it empty and valid. If one-word texts are missed, the space may still be there: fall back to
     one automation per vowel, and have the server ignore repeats within a few seconds.
-- Still to test on the real phone: one-word texts, phone locked, and group chats.
+- The "Message Contains" row must be deleted entirely (the ⊖ button). Left with an empty box, it
+  matched nothing, so his texts never triggered the automation. Fixed 2026-12-26: texts with words
+  now arrive. Running the automation by hand sends an empty message (there's no text to read).
+- An empty header row in Get Contents of URL makes Cloudflare refuse the request with a 400.
+- iOS 27. The message value is the trigger's Message > Content (speech-bubble token).
+- Still to test: phone locked, and group chats.
 
 ### Message board: to work out with Nora
 Inspired by https://itsellagonzales.com/guides/digital-hair-clip/ (scrolling text, photos, drawings and
@@ -148,6 +164,8 @@ Open questions:
   won't compile without SD.h, even though the card isn't used).
 - Upload with arduino-cli using `compile --upload`: a separate `upload` once sent a stale build.
 - Upload fails: slide the power switch down twice quickly, then pick the port again.
+  This also rescues the Wio when a failed upload leaves it invisible on USB.
+- The port name changes (usbmodem101, usbmodem1101...). Use `ls /dev/cu.usbmodem*`.
 
 ## Old Mac Spotify version (spotify/, kept for reference)
 Run: `python3 ~/Desktop/noraswioterminal/spotify/helper/wio_spotify.py`

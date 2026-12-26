@@ -10,12 +10,19 @@ aka Nora's IoT debut.....
 
 | Mode | What it does |
 |---|---|
+| Home | Four tiles: time, music, last text, and settings. The first screen after startup |
 | Clock | 12-hour time and date, set from the internet |
 | Music | Shows what Spotify is playing, with cover art and buttons to control it |
 | System | Program space, memory, uptime, Wi-Fi, clock sync and server status |
 | Texts | iPhone texts from chosen people take over the screen (not in the joystick list) |
 
-Joystick left/right switches modes. The three top buttons belong to the mode on screen.
+At power-on an ASCII cat walks across the screen while everything connects, then Home opens.
+
+On Home, the joystick moves between tiles and pressing it opens one. On other screens, joystick
+left/right switches screens, and pressing it goes back to Home. The three top buttons belong to the
+screen that's showing.
+
+All colors and fonts are in `theme.h`, and the cat's frames are plain text in `bootart.h`.
 
 ## How texts work
 

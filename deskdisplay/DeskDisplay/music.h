@@ -27,6 +27,7 @@ bool playing = false;
 String spotifyState = "not checked";   // playing, paused, idle, signin or error
 int signInDays = -1;                   // days until Spotify needs a new sign-in
 String coverId = "";
+bool coversAllowed = true;             // false during startup: the cover waits for Home
 unsigned long lastMusicCheck = 0;
 bool musicCheckNow = true;
 
@@ -245,7 +246,7 @@ void checkMusic() {
     status = "Spotify trouble, retrying";
   }
 
-  if (newCover != coverId) {
+  if (newCover != coverId && (coversAllowed || newCover == "")) {
     if (newCover == "") {
       coverId = "";
       haveCover = false;

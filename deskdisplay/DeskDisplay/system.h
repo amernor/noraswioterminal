@@ -128,17 +128,17 @@ void systemDrawValues() {
     drawValue(WIFI_NAME_ROW, String(WIFI_NAME) + ", " + String(WiFi.RSSI()) + " dB", ACCENT);
     drawValue(IP_ROW, WiFi.localIP().toString());
   } else {
-    drawValue(WIFI_NAME_ROW, String(WIFI_NAME) + ", not connected", TFT_RED);
+    drawValue(WIFI_NAME_ROW, String(WIFI_NAME) + ", not connected", BAD);
     drawValue(IP_ROW, "-");
   }
   drawValue(CHIP_ROW, "firmware " + chipFirmware);
   drawValue(CLOCK_ROW, timeKnown ? timeAgo(millis() - syncedAt) : "not yet");
-  if (spotifyState == "signin") drawValue(SPOTIFY_ROW, "sign in again", TFT_RED);
+  if (spotifyState == "signin") drawValue(SPOTIFY_ROW, "sign in again", BAD);
   else if (signInDays < 0) drawValue(SPOTIFY_ROW, "not checked yet", DIM);
   else drawValue(SPOTIFY_ROW, spotifyState + ", sign-in good for " + String(signInDays) + " days",
-                 signInDays < 14 ? TFT_YELLOW : ACCENT);
+                 signInDays < 14 ? WARN : ACCENT);
   if (serverProblem == "") drawValue(TEXTS_ROW, "answered " + timeAgo(millis() - lastAnswer), ACCENT);
-  else drawValue(TEXTS_ROW, serverProblem, TFT_RED);
+  else drawValue(TEXTS_ROW, serverProblem, BAD);
 }
 
 // ---------- The mode itself ----------
@@ -164,7 +164,7 @@ void systemUpdate(unsigned long now) {
 
 void systemPress(Button b) {
   if (b == LEFT_BUTTON) {
-    drawValue(WIFI_NAME_ROW, "reconnecting...", TFT_YELLOW);
+    drawValue(WIFI_NAME_ROW, "reconnecting...", WARN);
     networkStart();
     systemDrawn = millis();
   }

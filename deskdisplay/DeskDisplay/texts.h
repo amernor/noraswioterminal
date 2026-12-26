@@ -27,6 +27,9 @@ bool textShowing = false;
 bool messageRevealed = false;
 String textFrom = "";
 String textMessage = "";
+bool haveText = false;                 // for the Home tile
+bool textUnread = false;
+unsigned long textReceivedAt = 0;
 
 // Splits the answer: id, age in seconds, from, message (one per line)
 void handleAnswer(const String &answer) {
@@ -58,6 +61,9 @@ void handleAnswer(const String &answer) {
     textMessage = message;
     messageRevealed = false;
     textWaiting = true;
+    haveText = true;
+    textUnread = true;
+    textReceivedAt = millis();
     note("texts: new text from " + from);
   }
 }
@@ -134,11 +140,11 @@ void beep() {
 }
 
 // ---- Taking over the screen (called from DeskDisplay.ino) ----
-void textStart() {
+void textStart(bool withBeep = true) {
   textWaiting = false;
   textShowing = true;
   drawText();
-  beep();
+  if (withBeep) beep();
 }
 
 // Returns true when the text should close
@@ -149,5 +155,6 @@ bool textPress(Button b) {
     return false;
   }
   textShowing = false;
+  textUnread = false;
   return true;
 }
