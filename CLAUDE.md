@@ -17,7 +17,7 @@ One small desk device with several modes, running on a Seeed Wio Terminal.
 | Music | Shows what Spotify is playing, with buttons to control it | Works, but needs the Mac |
 | Clock | Time and date, set automatically over Wi-Fi | Built (12-hour, with date) |
 | System | Program space, memory, uptime, Wi-Fi, clock sync, Mac helper | Built (replaced the Wi-Fi mode) |
-| Texts | Shows iPhone texts from people Nora picks | Planned, using Apple Shortcuts |
+| Texts | Shows iPhone texts from people Nora picks | Wio side built; iPhone Shortcut next |
 | Message board | Shows things sent from a phone | Wanted, details still open |
 
 Not wanted: buddy face, focus timer.
@@ -35,18 +35,23 @@ Until step 5 is done, `spotify/` stays as the working Mac version.
 ```
 noraswioterminal/
 ├── CLAUDE.md
+├── server/                  Cloudflare Worker: https://nora-desk.amernor.workers.dev
+│   ├── src/index.js           POST /text (from Shortcut), GET /latest (Wio polls every 5 s)
+│   ├── wrangler.jsonc         deploy: cd server && npx wrangler deploy
+│   └── send-test.sh           sends a pretend text: sh server/send-test.sh "hi"
 ├── spotify/                   works now, needs the Mac
 │   ├── wiomusic/WioMusic.ino
 │   └── helper/wio_spotify.py
 └── deskdisplay/               (name not final)
     ├── WifiTest/              Wi-Fi check: connects, shows IP or nearby networks
+    ├── SecureTest/            https check against Cloudflare (worked: 200 OK)
     └── DeskDisplay/
         ├── DeskDisplay.ino    starts up, top bar, switches modes (mode list)
         ├── common.h           screen, colors, button pins
         ├── network.h          keeps Wi-Fi connected
         ├── clock.h            12-hour time + date from NTP, New York time zone
         ├── system.h           System mode: program space, memory, Wi-Fi, clock sync, helper
-        ├── texts.h            planned
+        ├── texts.h            polls the server, takes over the screen for a new text
         ├── messages.h         planned
         ├── music.h            the USB/Mac music version, as a mode
         └── secrets.h          Wi-Fi and Spotify details, never committed
@@ -54,17 +59,20 @@ noraswioterminal/
 Create folders when they're needed. An Arduino sketch folder must match its `.ino` name.
 Add `secrets.h` to `.gitignore` before putting anything in it.
 
-### Texts from iPhone (decided: Apple Shortcuts)
-- One personal automation per person in the Shortcuts app: when a message arrives from them, run
-  immediately and use "Get Contents of URL" to POST their name and the text to the Wio.
-- Each person can have their own settings on the Wio, such as color, beep, or hiding the text.
-- The Wio runs a small web server. Require a secret code (kept in `secrets.h`) with each message.
-- Limits: Messages app only, and the iPhone must be on the same Wi-Fi as the Wio.
-- Test early on the real phone: does it run while locked, and do group chats trigger it?
-- Considered and set aside: Bluetooth notifications (ANCS). It covers every app, but no Wio Terminal
-  example was found and pairing with an iPhone is unproven.
-
-To work out: who's on the list, each person's settings, and whether a text takes over the screen.
+### Texts from iPhone (decided: Apple Shortcuts + Cloudflare server)
+- iPhone Shortcuts automation per person: when a message arrives from them, run immediately and use
+  "Get Contents of URL" to POST JSON `{"from": "...", "message": "..."}` to `/text` on the server,
+  with header `X-Code: <DESK_CODE>`.
+- Server (Cloudflare Workers, free plan, Durable Object storage) keeps only the newest text. The secret
+  code is stored as a Cloudflare secret (`DESK_CODE`) and in `DeskDisplay/secrets.h`.
+- The Wio checks `/latest` every 5 seconds over one https connection kept open. Works on any network
+  with plain internet access, not just home Wi-Fi.
+- Decided: a text takes over the screen with one beep, showing "New text from <name>" only. Middle
+  button shows/hides the message, left or right closes it. Only the newest text is kept.
+- People: aborshawn (pink). The list is at the top of `texts.h`.
+- The Wio's fonts are plain ASCII, so the server swaps curly quotes and drops emoji.
+- Not done yet: the Wio doesn't check the server's security certificate. Add a root certificate.
+- Test on the real phone: does it run while locked, and do group chats trigger it?
 
 ### Message board: to work out with Nora
 Inspired by https://itsellagonzales.com/guides/digital-hair-clip/ (scrolling text, photos, drawings and

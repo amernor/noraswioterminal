@@ -1,0 +1,13 @@
+// Cloudflare settings for Nora's desk display server.
+// The secret code is NOT here: it's stored on Cloudflare with `npx wrangler secret put DESK_CODE`.
+{
+  "name": "nora-desk",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // One small storage box that keeps the newest text. It answers instantly,
+  // unlike Cloudflare KV, which can take up to a minute to show new data.
+  "durable_objects": {
+    "bindings": [{ "name": "INBOX", "class_name": "Inbox" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }]
+}

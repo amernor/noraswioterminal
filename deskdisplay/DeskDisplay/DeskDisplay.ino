@@ -13,6 +13,7 @@
 #include "clock.h"
 #include "music.h"
 #include "system.h"
+#include "texts.h"
 
 struct Mode {
   const char *name;
@@ -35,7 +36,7 @@ int current = 0;
 void drawTopBar() {
   tft.fillRect(0, 0, 320, TOP, BAR);
   tft.setTextColor(TEXT, BAR);
-  tft.drawString(modes[current].name, 8, 2, 2);
+  tft.drawString(textShowing ? "New text" : modes[current].name, 8, 2, 2);
 
   int firstDot = 160 - (MODE_COUNT - 1) * 6;
   for (int i = 0; i < MODE_COUNT; i++) {
@@ -55,6 +56,23 @@ void switchTo(int next) {
   clearScreen();
   drawTopBar();
   modes[current].enter();
+}
+
+// A new text takes over the screen until a button closes it
+void startText() {
+  if (!textShowing) modes[current].leave();
+  textStart();
+  drawTopBar();
+}
+
+void press(Button b) {
+  if (!textShowing) {
+    modes[current].press(b);
+  } else if (textPress(b)) {           // closed: back to the mode underneath
+    clearScreen();
+    drawTopBar();
+    modes[current].enter();
+  }
 }
 
 // True only at the moment a button goes down, not while it's held
@@ -93,14 +111,20 @@ void loop() {
   clockBackground(now);
   musicBackground();
   systemBackground(now);
+  textsBackground(now);
+  if (textWaiting) startText();
 
-  if (justPressed(WIO_5S_LEFT, joyLeftDown))  switchTo((current + MODE_COUNT - 1) % MODE_COUNT);
-  if (justPressed(WIO_5S_RIGHT, joyRightDown)) switchTo((current + 1) % MODE_COUNT);
+  bool joyLeft = justPressed(WIO_5S_LEFT, joyLeftDown);
+  bool joyRight = justPressed(WIO_5S_RIGHT, joyRightDown);
+  if (!textShowing) {                  // the joystick does nothing while a text is up
+    if (joyLeft)  switchTo((current + MODE_COUNT - 1) % MODE_COUNT);
+    if (joyRight) switchTo((current + 1) % MODE_COUNT);
+  }
 
-  if (justPressed(LEFT_PIN, leftDown))     modes[current].press(LEFT_BUTTON);
-  if (justPressed(MIDDLE_PIN, middleDown)) modes[current].press(MIDDLE_BUTTON);
-  if (justPressed(RIGHT_PIN, rightDown))   modes[current].press(RIGHT_BUTTON);
+  if (justPressed(LEFT_PIN, leftDown))     press(LEFT_BUTTON);
+  if (justPressed(MIDDLE_PIN, middleDown)) press(MIDDLE_BUTTON);
+  if (justPressed(RIGHT_PIN, rightDown))   press(RIGHT_BUTTON);
 
-  modes[current].update(now);
+  if (!textShowing) modes[current].update(now);
   delay(10);
 }

@@ -1,5 +1,6 @@
 // System mode: a settings-style page with stats about the program and connections.
 // Updates once a second. Left button: reconnect Wi-Fi.
+// (No room for a hint on screen, so it lives here.)
 #pragma once
 #include <malloc.h>
 #include <erpc/erpc_port.h>
@@ -7,14 +8,13 @@
 #include "network.h"
 #include "clock.h"
 #include "music.h"
+#include "texts.h"
 
 // Set by the linker: where the program ends in storage
 extern uint32_t __etext, __data_start__, __data_end__;
 
 const long PROGRAM_SPACE = 507904;     // 512 KB minus the 16 KB the bootloader uses
-const long RAM_TOTAL = 196608;         // 192 KB
-
-long lowestFree = RAM_TOTAL;
+long lowestFree = 1L << 30;           // set properly on the first loop
 unsigned long loopCount = 0, loopsPerSecond = 0, loopCountStart = 0;
 String chipFirmware = "";
 unsigned long systemDrawn = 0;
@@ -25,10 +25,21 @@ long programUsed() {
   return code + data;
 }
 
-// Free RAM: the gap between the heap and the stack, plus freed space inside the heap
+// Free RAM. The Wi-Fi library runs a small task system (FreeRTOS) that gets its own
+// fixed 48 KB box of memory, and this program runs inside it. So there are two numbers:
+//   freeMemory() - the main pool: the gap above the heap, plus freed space inside it
+//   freeTaskMemory() - what's left in the task system's 48 KB box
+extern char __StackLimit;
+extern "C" size_t xPortGetFreeHeapSize(void);
+extern "C" size_t xPortGetMinimumEverFreeHeapSize(void);
+const long TASK_TOTAL = 48 * 1024;
+
 long freeMemory() {
-  char top;
-  return (&top - (char *)sbrk(0)) + mallinfo().fordblks;
+  return ((char *)&__StackLimit - (char *)sbrk(0)) + mallinfo().fordblks;
+}
+
+long freeTaskMemory() {
+  return xPortGetFreeHeapSize();
 }
 
 // Runs every loop, in every mode, so "lowest" and loop speed are real
@@ -65,11 +76,11 @@ String uptime() {
 
 // ---- Drawing ----
 const int VALUE_X = 120;
-const int LINE = 16;
+const int LINE = 15;
 const int FIRST = TOP + 4;
 // Row numbers on the page
-enum { HEAD_PROGRAM, SPACE, MEMORY, UPLOADED, RUNNING, SPEED,
-       HEAD_CONNECTIONS, WIFI_NAME_ROW, IP_ROW, CHIP_ROW, CLOCK_ROW, HELPER_ROW };
+enum { HEAD_PROGRAM, SPACE, MEMORY, TASK_MEMORY, UPLOADED, RUNNING, SPEED,
+       HEAD_CONNECTIONS, WIFI_NAME_ROW, IP_ROW, CHIP_ROW, CLOCK_ROW, HELPER_ROW, TEXTS_ROW };
 
 int rowY(int row) { return FIRST + row * LINE; }
 
@@ -91,6 +102,7 @@ void systemDrawLabels() {
   tft.drawString("CONNECTIONS", 12, rowY(HEAD_CONNECTIONS), 2);
   drawLabel(SPACE, "Program space");
   drawLabel(MEMORY, "Free memory");
+  drawLabel(TASK_MEMORY, "Task memory");
   drawLabel(UPLOADED, "Uploaded");
   drawLabel(RUNNING, "Running for");
   drawLabel(SPEED, "Loop speed");
@@ -99,14 +111,15 @@ void systemDrawLabels() {
   drawLabel(CHIP_ROW, "Wi-Fi chip");
   drawLabel(CLOCK_ROW, "Clock synced");
   drawLabel(HELPER_ROW, "Mac helper");
-  tft.setTextColor(DIM, BACK);
-  tft.drawString("Left button: reconnect Wi-Fi", 12, 222, 2);
+  drawLabel(TEXTS_ROW, "Texts server");
 }
 
 void systemDrawValues() {
   long used = programUsed();
   drawValue(SPACE, kb(used) + " of " + kb(PROGRAM_SPACE) + " (" + String(used * 100 / PROGRAM_SPACE) + "%)");
-  drawValue(MEMORY, kb(freeMemory()) + " of " + kb(RAM_TOTAL) + ", lowest " + kb(lowestFree));
+  drawValue(MEMORY, kb(freeMemory()) + " free, lowest " + kb(lowestFree));
+  drawValue(TASK_MEMORY, kb(freeTaskMemory()) + " of " + kb(TASK_TOTAL) + " free, lowest " +
+            kb(xPortGetMinimumEverFreeHeapSize()));
   drawValue(UPLOADED, String(__DATE__) + "  " + String(__TIME__).substring(0, 5));
   drawValue(RUNNING, uptime());
   drawValue(SPEED, String(loopsPerSecond) + " per second");
@@ -122,6 +135,8 @@ void systemDrawValues() {
   drawValue(CLOCK_ROW, timeKnown ? timeAgo(millis() - syncedAt) : "not yet");
   drawValue(HELPER_ROW, helperConnected ? "connected" : "not connected",
             helperConnected ? ACCENT : DIM);
+  if (serverProblem == "") drawValue(TEXTS_ROW, "answered " + timeAgo(millis() - lastAnswer), ACCENT);
+  else drawValue(TEXTS_ROW, serverProblem, TFT_RED);
 }
 
 // ---------- The mode itself ----------
