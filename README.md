@@ -1,9 +1,8 @@
-# noraswioterminal
+# Nora's Wio Terminal
 
-A desk display for the Seeed Wio Terminal with several modes. It runs on its own over Wi-Fi: it only needs a
-cable for power and uploads.
+A desk display for the Seeed Wio Terminal with several modes!
 
-Nora's IoT debut.....
+aka Nora's IoT debut.....
 
 ![hippo](https://media.giphy.com/media/11qCjC856PSmnm/giphy.gif)
 
