@@ -13,7 +13,7 @@
 #include <Arduino.h>
 
 // ---------- Pick the startup art ----------
-// "cat", or "random" for a different one each time it starts
+// "cat", "pigeon", or "random" for a different one each time it starts
 const char *BOOT_ART = "cat";
 // ------------------------------------------
 
@@ -37,9 +37,10 @@ BootArt makeArt(const char *name, const char *const (&frames)[FRAMES][LINES], co
 }
 
 #include "art_cat.h"
+#include "art_pigeon.h"
 
 // Every art that can be picked. The first is used if BOOT_ART doesn't match any name.
-const BootArt *const ARTS[] = { &CAT };
+const BootArt *const ARTS[] = { &CAT, &PIGEON };
 const int ART_COUNT = sizeof(ARTS) / sizeof(ARTS[0]);
 
 const BootArt *pickBootArt() {
