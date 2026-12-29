@@ -1,10 +1,10 @@
-// Startup screen: the cat from bootart.h walks across above "loading..." while Wi-Fi, the
+// Startup screen: the art picked in bootart.h walks across above "loading..." while Wi-Fi, the
 // clock, the server and Spotify get ready. When all are ready (but never before BOOT_MIN_MS),
 // or after BOOT_MAX_MS whatever happens, DeskDisplay.ino opens Home. Home shows anything
 // that didn't work.
 //
 // Connecting holds up the main program for seconds at a time, so a small separate task
-// (the Wio runs FreeRTOS for its Wi-Fi library) draws the cat meanwhile. Only that task
+// (the Wio runs FreeRTOS for its Wi-Fi library) draws the art meanwhile. Only that task
 // draws during startup, so the two never use the screen at once.
 #pragma once
 #include <Seeed_Arduino_FreeRTOS.h>
@@ -16,10 +16,10 @@
 #include "bootart.h"
 
 // ---------- Things to play with ----------
-const unsigned long BOOT_MIN_MS = 2500;  // show the cat at least this long
+const unsigned long BOOT_MIN_MS = 2500;  // show the art at least this long
 const unsigned long BOOT_MAX_MS = 20000; // go to Home after this, ready or not
 const char *LOADING_TEXT = "loading";    // dots are added after it, one at a time
-const int ART_Y = 80;                    // top of the cat
+const int ART_Y = 80;                    // top of the art; tall art starts higher
 const int LOADING_Y = 180;               // the loading line
 // -----------------------------------------
 
@@ -27,15 +27,16 @@ bool booting = true;
 unsigned long bootStart = 0;
 int frameStep = 0;
 
-TFT_eSprite bootArt = TFT_eSprite(&tft);   // the cat is drawn here first, so it doesn't flicker
-const int ART_HEIGHT = FRAME_LINES * 8 * ART_SIZE;
-const int ART_WIDTH = 14 * 6 * ART_SIZE;     // about one frame line wide
+TFT_eSprite bootArt = TFT_eSprite(&tft);   // the art is drawn here first, so it doesn't flicker
+const BootArt *art = ARTS[0];              // picked in bootBegin()
+int artTop = ART_Y;
+int artWidth = 0;                          // the longest line, in pixels
 
 bool bootReady() {
   return wifiConnected && timeKnown && lastAnswer > 0 && spotifyState != "not checked";
 }
 
-// ---- The cat task: drawing ----
+// ---- The cat task: draws whichever art was picked ----
 int shownDots = -1;
 
 void drawLoading(unsigned long now) {
@@ -54,19 +55,19 @@ void drawLoading(unsigned long now) {
 }
 
 void drawBootFrame(unsigned long now) {
-  int frame = FRAME_ORDER[frameStep % (sizeof(FRAME_ORDER) / sizeof(FRAME_ORDER[0]))];
+  const char *const *frame = art->text + art->order[frameStep % art->steps] * art->lines;
   // Walk from just off the left edge to just off the right, then start again
-  long travel = 320 + ART_WIDTH;
-  int x = (int)(((now - bootStart) * WALK_PX_PER_S / 1000) % travel) - ART_WIDTH;
+  long travel = 320 + artWidth;
+  int x = (int)(((now - bootStart) * art->walkSpeed / 1000) % travel) - artWidth;
 
   bootArt.fillSprite(BACK);
   bootArt.setTextFont(1);
-  bootArt.setTextSize(ART_SIZE);
-  bootArt.setTextColor(ART_COLOR, BACK);
-  for (int line = 0; line < FRAME_LINES; line++) {
-    bootArt.drawString(FRAMES[frame][line], x, line * 8 * ART_SIZE);
+  bootArt.setTextSize(art->size);
+  bootArt.setTextColor(art->color, BACK);
+  for (int line = 0; line < art->lines; line++) {
+    bootArt.drawString(frame[line], x, line * 8 * art->size);
   }
-  bootArt.pushSprite(0, ART_Y);
+  bootArt.pushSprite(0, artTop);
 }
 
 volatile bool catTaskRunning = false;
@@ -76,7 +77,7 @@ void catTask(void *) {
   unsigned long lastFrame = 0;
   while (!catTaskStop) {
     unsigned long now = millis();
-    if (now - lastFrame >= (unsigned long)FRAME_MS) {
+    if (now - lastFrame >= (unsigned long)art->frameMs) {
       lastFrame = now;
       frameStep++;
       drawBootFrame(now);
@@ -92,8 +93,15 @@ void catTask(void *) {
 void bootBegin() {
   bootStart = millis();
   tft.fillScreen(BACK);
+  art = pickBootArt();
+  int artHeight = art->lines * 8 * art->size;
+  artTop = min(ART_Y, LOADING_Y - 4 - artHeight);   // never cover the loading line
+  artWidth = 0;
+  for (int line = 0; line < art->lines; line++) {
+    artWidth = max(artWidth, (int)strlen(art->text[line]) * 6 * art->size);
+  }
   bootArt.setColorDepth(8);
-  bootArt.createSprite(320, ART_HEIGHT);
+  if (!bootArt.createSprite(320, artHeight)) note("boot: not enough memory for the art");
   drawBootFrame(bootStart);
   drawLoading(bootStart);
   coversAllowed = false;                 // the album cover waits for Home: saves time and memory
@@ -120,5 +128,5 @@ void bootEnd() {
   coversAllowed = true;
   musicCheckNow = true;                  // fetch the cover now that Home is up
   note("boot: done in " + String((millis() - bootStart) / 1000.0, 1) + " s, " + String(frameStep) +
-       " cat frames" + (bootReady() ? "" : " (not everything ready)"));
+       " " + art->name + " frames" + (bootReady() ? "" : " (not everything ready)"));
 }

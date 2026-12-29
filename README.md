@@ -22,7 +22,8 @@ On Home, the joystick moves between tiles and pressing it opens one. On other sc
 left/right switches screens, and pressing it goes back to Home. The three top buttons belong to the
 screen that's showing.
 
-All colors and fonts are in `theme.h`, and the cat's frames are plain text in `bootart.h`.
+All colors and fonts are in `theme.h`, and the startup art is picked in `bootart.h`:
+set `BOOT_ART` to a name, or `"random"`. Each art is plain text in its own `art_<name>.h`.
 
 ## How texts work
 
