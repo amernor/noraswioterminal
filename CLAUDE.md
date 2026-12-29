@@ -59,7 +59,9 @@ noraswioterminal/
         ├── common.h           screen, button pins
         ├── theme.h            all colors, fonts and spacing (for Nora's redesign)
         ├── boot.h             startup screen; a FreeRTOS task draws the cat while Wi-Fi blocks
-        ├── bootart.h          the cat frames as plain text
+        ├── bootart.h          picks the startup art (BOOT_ART: a name or "random"), list of all art
+        ├── art_cat.h          the cat frames as plain text, one art_<name>.h per design
+        ├── art_pigeon.h       the pigeon frames
         ├── home.h             Home: 4 tiles, each redraws only when its content changes
         ├── network.h          keeps Wi-Fi connected
         ├── clock.h            12-hour time + date from NTP, New York time zone
